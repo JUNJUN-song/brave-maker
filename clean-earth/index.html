@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-store, max-age=0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLEAN EARTH 지구</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070b; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #eef3f6; }
+  canvas { display: block; cursor: crosshair; }
+  .panel { position: fixed; background: rgba(13, 20, 27, .8); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px); }
+  #hud { left: 14px; top: 14px; width: 250px; font-size: 13px; line-height: 1.6; }
+  #hud h1 { font-size: 15px; margin: 0 0 6px; letter-spacing: .04em; }
+  .row { display: flex; justify-content: space-between; } .row b { font-variant-numeric: tabular-nums; }
+  .bar { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .12); overflow: hidden; margin: 3px 0 6px; }
+  .bar i { display: block; height: 100%; }
+  #world { left: 14px; bottom: 66px; width: 330px; font-size: 12px; line-height: 1.5; }
+  #world table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #world td, #world th { padding: 2px 3px; text-align: right; font-weight: normal; }
+  #world th { opacity: .65; } #world td:first-child, #world th:first-child { text-align: left; }
+  #world td i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+  #world button { padding: 0 5px; border-radius: 4px; font-size: 11px; line-height: 16px; }
+  #ctl { left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; font-size: 13px; white-space: nowrap; }
+  #ctl .grp { display: flex; gap: 4px; align-items: center; }
+  button, a.btn { font: inherit; color: inherit; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); border-radius: 7px; padding: 5px 10px; cursor: pointer; text-decoration: none; }
+  button.on { background: #3f8f6b; border-color: #6fd0a2; }
+  button:hover, a.btn:hover { background: rgba(255, 255, 255, .18); } button.on:hover { background: #4aa27a; }
+  button:disabled { opacity: .4; cursor: default; }
+  #tip { right: 14px; top: 14px; width: 220px; font-size: 12px; line-height: 1.6; }
+  #tip small { opacity: .7; display: block; margin-top: 6px; }
+  #end { left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 20px; text-align: center; display: none; padding: 22px 30px; }
+  #cloud { position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0; transition: opacity .32s ease; overflow: hidden; background: rgba(226, 234, 242, .55); }
+  #cloud.on { opacity: 1; }
+  #cloud i { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; border-radius: 50%; will-change: transform, opacity;
+    background: radial-gradient(circle at 34% 40%, rgba(255,255,255,.95) 0 9%, transparent 30%), radial-gradient(circle at 66% 36%, rgba(246,249,252,.9) 0 11%, transparent 32%),
+      radial-gradient(circle at 50% 68%, rgba(255,255,255,.92) 0 12%, transparent 34%), radial-gradient(circle at 22% 68%, rgba(238,243,248,.85) 0 8%, transparent 26%), radial-gradient(circle at 80% 66%, rgba(255,255,255,.88) 0 9%, transparent 28%);
+    animation: cloudrush 1.1s linear infinite; }
+  #cloud i:nth-child(2) { animation-delay: -.37s; rotate: 70deg; } #cloud i:nth-child(3) { animation-delay: -.74s; rotate: 190deg; }
+  #cloud.up i { animation-direction: reverse; }
+  @keyframes cloudrush { from { transform: scale(.35); opacity: 0; } 25% { opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+  #ground { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; visibility: hidden; opacity: 0; pointer-events: none; background: transparent; }
+  .panel, #end { z-index: 5; }
+  /* 손가락 조작(핸드폰): 왼쪽 아래 방향, 오른쪽 아래 확대·축소와 왜곡 */
+  #touch { display: none; position: fixed; inset: 0; z-index: 6; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #touch b { position: absolute; pointer-events: auto; display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 50%; font: 600 20px sans-serif; color: #fff;
+    background: rgba(20, 26, 34, .55); border: 1px solid rgba(255, 255, 255, .28); touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #touch b.on { background: rgba(120, 160, 255, .55); }
+  #touch b.big { width: 92px; height: 92px; font-size: 17px; background: rgba(150, 110, 255, .5); }
+  #touch b.sm { width: 44px; height: 44px; font-size: 14px; }
+  body.touch #touch { display: block; }
+  body.touch #tip, body.touch #world, body.touch #ctl { display: none; }
+  body.touch #hud { transform: scale(.72); transform-origin: left top; left: 6px; top: 6px; }
+  body.touch { overscroll-behavior: none; touch-action: none; }
+  #end small { display: block; font-size: 13px; opacity: .8; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="hud" class="panel">
+  <h1>CLEAN EARTH <small id="build" style="font-weight:normal;opacity:.6;font-size:11px"></small></h1>
+  <div class="row"><span>게임 날짜</span><b id="h-date"></b></div>
+  <div class="row"><span>인류</span><b id="h-pop"></b></div>
+  <div class="bar"><i id="b-pop" style="background:#e8a05a"></i></div>
+  <div class="row"><span>자연이 덮은 땅</span><b id="h-rec"></b></div>
+  <div class="bar"><i id="b-rec" style="background:#5fd08e"></i></div>
+  <div class="row"><span>모은 에너지</span><b id="h-en"></b></div>
+  <div class="row"><span>자연이 된 에너지</span><b id="h-nat"></b></div>
+  <div class="bar"><i id="b-nat" style="background:#58c98b;width:0%"></i></div>
+  <div class="row"><span>다음 에너지까지</span><b id="h-gauge"></b></div>
+  <div class="bar"><i id="b-gauge" style="background:#e8c15a;width:0%"></i></div>
+  <div class="row"><span>공명 게이지</span><b id="h-ch"></b></div>
+  <div class="bar"><i id="b-ch" style="background:#b79bff"></i></div>
+  <div class="row"><span>사라진 사람</span><b id="h-gone"></b></div>
+  <div class="row"><span>파동 상태인 땅</span><b id="h-wave"></b></div>
+  <div class="row"><span>보는 범위</span><b id="h-stage"></b></div>
+  <div class="row"><span>이곳</span><b id="h-civ"></b></div>
+  <div class="row"><span>지구까지</span><b id="h-orbit"></b></div>
+  <div class="row"><span>궤도 빠르기</span><b id="h-speed"></b></div>
+</div>
+<div id="tip" class="panel">
+  왜곡은 언제나 화면 가운데에서 일어나요. 스페이스를 누르고 있으면 모이고, 떼면 둘레가 소용돌이치며 빨려 들어간 뒤 사라져요.<br>
+  스페이스: 공간 왜곡. 마우스 왼쪽 단추: 확대. 오른쪽 단추: 축소. W A S D: 보는 자리를 바로 옮겨요. Q · E: 궤도가 도는 빠르기(천천히 바뀌어요). M: 소리 끄기.<br>
+  소행성은 궤도를 돌고 지구는 자전해서, 보는 자리가 스스로 흘러가요.<br>
+  처음에는 사람 한두 명을 바꾸는 크기예요. 쓸수록 한계가 넓어져요.<br>
+  사라진 사람 100명이 모이면 에너지 1이 차요. 이 에너지는 왜곡에 쓰이지 않고, 시간이 지나며 자연으로 바뀌어요.<br>
+  지구 절반까지 모으면 지구의 핵이 파괴돼요.<br>
+  사람이 사라진 땅에는 자연이 돌아와요.<br>
+  사람은 계속 늘고 빈 땅으로 다시 퍼져요.<br>
+  숲이 다 자라면 사람이 드문 옆 땅으로 스스로 퍼져요.<br>
+  Core의 공명이 뛸 때마다 게이지가 차고, 가득 차면 다음 왜곡이 더 크게 일어나요.<br>
+  인류가 모두 사라지면 끝나요.
+  <small>끝까지 확대하면 그 땅이 가까이 보여요. 숫자는 모두 후보예요.</small>
+</div>
+<div id="world" class="panel">
+  <table><thead><tr><th>문화권</th><th>인구</th><th>출생</th><th>자연사</th></tr></thead><tbody id="w-rows"></tbody></table>
+</div>
+<div id="ctl" class="panel">
+  <div class="grp">속도
+    <button data-speed="0">멈춤</button><button data-speed="5" class="on">5일/초</button><button data-speed="30">30일/초</button><button data-speed="120">120일/초</button>
+  </div>
+  <div class="grp" id="w-info" style="min-width:230px">지구를 누르고 있으면 왜곡이 모여요</div>
+  <button id="down" style="display:none">땅으로 내려가기</button>
+  <button id="reset">처음부터</button>
+
+</div>
+<iframe id="ground" title="땅 화면"></iframe>
+
+<div id="touch">
+  <b data-k="KeyW" style="left:72px;bottom:136px">▲</b><b data-k="KeyA" style="left:14px;bottom:78px">◀</b><b data-k="KeyD" style="left:130px;bottom:78px">▶</b><b data-k="KeyS" style="left:72px;bottom:20px">▼</b>
+  <b data-k="Space" class="big" style="right:16px;bottom:22px">왜곡</b>
+  <b data-z="in" style="right:124px;bottom:84px">＋</b><b data-z="out" style="right:124px;bottom:20px">－</b>
+  <b data-k="KeyQ" class="sm" style="right:68px;bottom:128px">느림</b><b data-k="KeyE" class="sm" style="right:16px;bottom:128px">빠름</b>
+</div>
+<div id="end" class="panel"><span id="end-title">지구가 깨끗해졌어요</span><small id="end-text"></small></div>
+<script src="lib/three.min.js?v=1213-2104"></script>
+<script src="zeros_full.js?v=1213-2104"></script>
+<script src="detail.js?v=1213-2104"></script>
+<script src="land.js?v=1213-2104"></script>
+<script src="pop.js?v=1213-2104"></script>
+<script src="sfx.js?v=1213-2330"></script>
+<script src="civ.js?v=1214-0100"></script>
+<script>
+"use strict";
+const BUILD = "1213-2104";
+/* ------------------------------------------------------------------
+   CLEAN EARTH 지구 화면 0.1
+   육지 모양: Natural Earth 50m 육지 자료(공공 저작물)를 1도 칸으로 바꾼 표.
+   사람이 사는 곳: Natural Earth 10m 도시 자료의 도시 인구에서 만든 1도 칸의 비중.
+   발현의 때와 양: 원본 Core의 세계 영점. 지역의 발현된 비율은 위상 평균(마스터 문서 부록 6).
+   GAME의 숫자는 모두 게임 규칙의 후보값이다.
+------------------------------------------------------------------ */
+const GAME = {
+  capacity: 1e10, startPopulation: 8e9,
+  cultures: [                                  // 가상의 문화권. 출생과 자연사는 한 해에 천 명당 수
+    { name: "가람", birth: 19, death: 8, color: "#e8a05a" },
+    { name: "누리", birth: 24, death: 9, color: "#e36f6f" },
+    { name: "다솜", birth: 14, death: 9, color: "#7fb4e8" },
+    { name: "마루", birth: 30, death: 10, color: "#d7c95a" },
+    { name: "한별", birth: 17, death: 7, color: "#c58be0" }
+  ],
+  spreadPerDay: .0015,                         // 빈 땅으로 다시 퍼지는 빠르기
+  // 왜곡: 처음에는 사람 한두 명을 바꾸는 크기(반지름 20 m)이고, 쓸 때마다 한계가 1.35배 넓어진다
+  km0: .001, levelA: 8, levelP: 2.6,    // 왜곡의 한계 = 1 m(사람 한 명 크기) × (1 + 쓴 횟수/8)^2.6 (처음엔 빨리, 갈수록 천천히)
+  maxKm: 10000, coreKm: 9000,
+  settleDensity: 1200,                         // 사람이 사는 자리의 밀도(1 km²에). 반지름 20 m면 한두 명
+  perEnergy: 100,                              // 사라진 사람이 이만큼 모이면 에너지 1이 찬다
+  costPerKm2: .05,                             // 왜곡의 값 = 넓이(km²) × 이 값(사람 100명 = 에너지 1에 맞춰 예전 값 5를 100으로 나눔. 균형은 그대로)
+  orbitNear: 130, orbitFar: 520, orbitPeriod: 300,   // 소행성의 궤도: 지구까지 가장 가까운 거리와 먼 거리(100 = 지구 반지름), 한 바퀴에 걸리는 초
+  velUp: .55,                                  // 위아래로 옮기는 빠르기(1초에 화면 높이의 몇 배). 관성 없음
+  velBase: .03, velMax: .6, velAcc: .03,       // 궤도의 빠르기: 처음 값, 가장 빠른 값(1초에 화면 너비의 몇 배), 글쇠를 누를 때 1초에 바뀌는 양
+  orbitSpeeds: [.2, 1, 3],                     // 궤도를 도는 빠르기(느리게 · 보통 · 빠르게). Q와 E로 바꾼다
+  spinRad: .0006,                              // 지구의 자전으로 보는 자리가 흘러가는 빠르기(1초에 라디안)
+  orbitRad: .012,                              // 소행성의 궤도에 따라 보는 자리가 흘러가는 빠르기(1초에 라디안, 멀리서 볼 때)
+  startEnergy: 1, holdBase: 1.2, holdPerLog: .3, suckMs: 750,   // 모으는 시간(초) = 1.2 + 0.3 × ln(한계/20 m)
+  chargePerPulse: .25,       // 공명 게이지: 영점이 지날 때마다 그 영점의 전이값 × 이 값만큼 참
+  creepAfter: 400, creepDays: 40, creepDensity: 8, // 다 자란 숲이 옆 칸(1 km²에 이 수보다 사람이 적은 곳)으로 퍼지는 데 걸리는 날
+  personE: 120, soilEPerKm2: 6,
+  grassFrom: 40, grassDays: 120, forestFrom: 520, forestDays: 1500, lateDays: 900, forestRef: 3e4
+};
+const CORE = window.CORE_ZEROS, Z = CORE.z, P = CORE.p, AXA = CORE.axes[0];
+const U_START = 100.75, R = 100, KM = 6371, NX = 360, NY = 180, NC = NX * NY, RAD = Math.PI / 180;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const frac = v => v - Math.floor(v), quasi = (i, j, k = 0) => frac(i * .6180339887 + j * .7548776662 + k * .5698402910 + .137);
+
+/* ---------- Core: 지역의 발현된 비율(위상 평균) ---------- */
+const LOGS = new Float64Array(Z.length + 1);
+for (let k = 0; k < Z.length; k++) LOGS[k + 1] = LOGS[k] + Math.log1p(-P[k]);
+function after(x) { let lo = 0, hi = Z.length; while (lo < hi) { const m = (lo + hi) >> 1; if (Z[m] > x) hi = m; else lo = m + 1; } return lo; }
+const REPS = (() => {                           // f_W의 분포를 대표값 125개로
+  const n = 25, v = [];
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) v.push(.62 * Math.sin((a + .5) / n * 2 * Math.PI) + .29 * Math.sin((b + .5) / n * 2 * Math.PI) + .19 * Math.sin((c + .5) / n * 2 * Math.PI));
+  v.sort((x, y) => x - y); const out = [];
+  for (let k = 0; k < 125; k++) { let s = 0; for (let m = 0; m < 125; m++) s += v[k * 125 + m]; out.push(s / 125); }
+  return out;
+})();
+function manifested(u0, u) { let s = 0; for (const f of REPS) s += -Math.expm1(LOGS[after(u + f)] - LOGS[after(u0 + f)]); return s / REPS.length; }
+
+/* ---------- 칸 ---------- */
+const land = new Float32Array(NC), area = new Float32Array(NC), pop = new Float64Array(NC), zone = new Uint8Array(NC), wild = new Float32Array(NC * 3);
+const e0 = new Float64Array(NC), batch = new Int32Array(NC), soilLeft = new Uint8Array(NC), share = new Float32Array(NC), dens0 = new Float32Array(NC);
+const landCells = [], nbr = new Int32Array(NC * 4), NU = new Float32Array(NC * 3);
+const events = [];                              // 왜곡 기록: 때와 그 뒤 발현된 비율
+let lastGain = 0;
+const creep = new Float32Array(NC); let creepEvent = -1, charge = 0, pulse = 0, zeroAt = 0, resonantShots = 0;
+let coreBroken = false, brokenAt = 0, warpsDone = 0;
+const small = new Float32Array(NC), pending = [];
+const capArea = km => 2 * Math.PI * KM * KM * (1 - Math.cos(Math.min(Math.PI, km / KM)));
+const costOf = km => capArea(km) * GAME.costPerKm2, levelKm = () => Math.min(GAME.maxKm, GAME.km0 * Math.pow(1 + warpsDone / GAME.levelA, GAME.levelP));
+const fmtKm = km => km < 1 ? Math.round(km * 1000) + " m" : km < 10 ? km.toFixed(1) + " km" : Math.round(km).toLocaleString() + " km";
+let gauge = 0;                                                           // 다음 에너지 1까지 모인 사람 수
+/* 에너지 장부: 사라진 사람이 에너지가 되고, 그 에너지는 공간을 비트는 데 쓰이지 않는다. 파동 상태로 기다리다가 Core의 영점이 지날 때마다 자연으로 바뀐다.
+   LED: 에너지가 생긴 날(u) → 그날 생긴 양. 자연이 된 양 = Σ 양 × manifested(생긴 날, 지금) */
+const LED = new Map(); let CV = null;                                    // CV: 자율 문명의 상태
+function gain(r) { gauge += r; const e = Math.floor(gauge / GAME.perEnergy); gauge -= e * GAME.perEnergy; if (e > 0) { energy += e; const k = Math.floor(u * 4) / 4; LED.set(k, (LED.get(k) || 0) + e); } }
+function ledger() { let nat = 0; for (const [u0, e] of LED) nat += e * manifested(u0, u); return { total: energy, nature: nat, waiting: Math.max(0, energy - nat) }; }
+let u = U_START, speed = 5, warpKind = 1, energy = 0, gone = 0, total = 0, recovered = 0, landArea = 0, ended = false, densMax = 1;
+const cultures = GAME.cultures.map(c => Object.assign({ pop: 0 }, c));
+
+function setup() {
+  landCells.length = 0; landArea = 0;
+  const seeds = [CORE.axes[0], CORE.axes[1], CORE.axes[2], CORE.axes[0].map(v => -v), CORE.axes[1].map((v, k) => -(v + CORE.axes[2][k]) / Math.SQRT2)];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const c = j * NX + i, lat = (89.5 - j) * RAD, lon = (-179.5 + i) * RAD;
+    land[c] = +LAND.rows[j][i] / 9; area[c] = land[c] * Math.cos(lat) * 12364;                    // 1도 칸의 넓이(km²)
+    const n = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+    NU[c * 3] = n[0]; NU[c * 3 + 1] = n[1]; NU[c * 3 + 2] = n[2];
+    const na = n[0] * AXA[0] + n[1] * AXA[1] + n[2] * AXA[2]; share[c] = .25 + .25 * na * na;      // 지면 법선 쪽 몫(부록 5-4)
+    let best = 0, bd = -2; seeds.forEach((s, k) => { const d = n[0] * s[0] + n[1] * s[1] + n[2] * s[2]; if (d > bd) { bd = d; best = k; } }); zone[c] = best;
+    nbr[c * 4] = j * NX + (i + 1) % NX; nbr[c * 4 + 1] = j * NX + (i + NX - 1) % NX; nbr[c * 4 + 2] = j > 0 ? c - NX : c; nbr[c * 4 + 3] = j < NY - 1 ? c + NX : c;
+    if (land[c] > 0) { landCells.push(c); landArea += area[c]; }
+    const al = Math.abs(89.5 - j), t = quasi(i, j) * .06;                                         // 손대지 않은 땅의 빛깔(위도에 따라)
+    const w = al > 66 ? [.9, .92, .94] : al > 52 ? [.36 + t, .47, .34] : al > 35 ? [.46 + t, .55, .33] : al > 18 ? [.66 + t, .6, .38] : [.3 + t, .52, .28];
+    wild.set(w, c * 3);
+  }
+}
+function populate0() {
+  pop.fill(0);
+  for (const [c, w] of POPW.cells) pop[c] = w;                          // 실제 도시 인구에서 만든 비중(make_pop.py)
+  let sum = 0; for (const c of landCells) sum += pop[c];
+  densMax = 0;
+  for (const c of landCells) { pop[c] *= GAME.startPopulation / sum; dens0[c] = area[c] > 0 ? pop[c] / area[c] : 0; densMax = Math.max(densMax, dens0[c]); }
+  e0.fill(0); batch.fill(-1); soilLeft.fill(1); events.length = 0; creep.fill(0); creepEvent = -1; charge = 0; coreBroken = false; warpsDone = 0; small.fill(0); pending.length = 0; UNI.dead.value = 0; clouds.visible = towers.visible = trees.visible = true; document.getElementById("end-title").textContent = "지구가 깨끗해졌어요"; zeroAt = after(U_START); resonantShots = 0;
+  u = U_START; energy = 0; LED.clear(); gauge = 0; gone = 0; ended = false; document.getElementById("end").style.display = "none";
+  cultures.forEach((c, k) => Object.assign(c, GAME.cultures[k]));
+  CV = null;
+}
+
+/* ---------- 인구: 문화권마다 출생과 자연사의 비율만 ---------- */
+function populate(days) {
+  /* 출생, 자연사, 옮겨 감, 집과 건물, 기술, 길은 자율 문명 모듈(civ.js)이 계산한다. 한 번에 많이 밀려도 한 화면에는 몇 걸음만 돌려 끊기지 않게 한다 */
+  if (!CV) CV = CIV.create({ n: NC, cells: landCells, area, pop, zone, nbr, cultures, capacity: GAME.capacity });
+  CV.acc += days; let k = 0; while (CV.acc >= CIV.P.tick && k < (days > 30 ? 1e9 : 1)) { CIV.tick(CV); CV.acc -= CIV.P.tick; k++; }
+  { let tot = 0; const p = [0, 0, 0, 0, 0]; for (const c of landCells) { p[zone[c]] += pop[c]; tot += pop[c]; } cultures.forEach((c, q) => { c.pop = p[q]; }); total = tot; }
+  // 다 자란 숲은 사람이 드문 옆 땅으로 스스로 퍼진다(그 땅도 파동 상태를 거쳐 다시 발현된다)
+  for (const c of landCells) {
+    if (batch[c] < 0) continue;
+    const ev = events[batch[c]];
+    if (!ev.done || u - ev.u0 < GAME.creepAfter) continue;
+    for (let q = 0; q < 4; q++) {
+      const n = nbr[c * 4 + q];
+      if (area[n] <= 0 || batch[n] >= 0 || pop[n] / area[n] > GAME.creepDensity) continue;
+      creep[n] += days / GAME.creepDays;
+      if (creep[n] >= 1) {
+        if (creepEvent < 0 || u - events[creepEvent].u0 > 5) { creepEvent = events.length; events.push({ u0: u, f: 0, done: false }); }
+        e0[n] = pop[n] * GAME.personE + area[n] * GAME.soilEPerKm2; gone += pop[n]; pop[n] = 0; soilLeft[n] = 0; batch[n] = creepEvent; creep[n] = 0;
+      }
+    }
+  }
+}
+
+/* ---------- 공간 왜곡 ---------- */
+function warp(nx, ny, nz, spec) {
+  const km = spec.km, core = km >= GAME.coreKm, free = charge >= 1 && !core, cost = costOf(km);
+  if (ended) return false;                                              /* 왜곡에는 에너지가 들지 않는다. 크기는 왜곡의 한계가 정한다 */
+  if (free) { charge = 0; resonantShots++; }
+  warpsDone++;
+  const boosted = free, w = { core }; let removed = 0;
+  const mark = (c, id) => {
+    const old = batch[c] >= 0 ? e0[c] : 0;                              // 이미 발현된 자연과 남은 파동도 다시 파동 상태가 된다
+    const fresh = pop[c] * GAME.personE + (soilLeft[c] ? area[c] * GAME.soilEPerKm2 : 0);
+    if (old + fresh <= 0) return;
+    removed += pop[c]; pop[c] = 0; soilLeft[c] = 0; e0[c] = old + fresh; batch[c] = id;
+  };
+  if (km < 60) {                                                        // 한 칸보다 작은 왜곡: 그 칸의 사람 가운데 왜곡의 넓이만큼만 사라진다
+    const lat = Math.asin(clamp(nz, -1, 1)) / RAD, lon = Math.atan2(ny, nx) / RAD;
+    const c = Math.min(NY - 1, Math.floor(90 - lat)) * NX + (Math.floor(lon + 180) + NX) % NX;
+    if (area[c] > 0) {
+      const a = Math.PI * km * km; small[c] += a;
+      if (small[c] >= area[c] * .5) { events.push({ u0: u, f: 0, done: false }); mark(c, events.length - 1); small[c] = 0; }
+      else { const r = Math.min(pop[c], Math.max(pop[c] / area[c], GAME.settleDensity) * a); pop[c] -= r; removed += r; }   // 사람은 모여 살므로 사는 자리의 밀도로 센다
+    }
+  } else {
+    const cosr = Math.cos(km / KM), id = events.length;
+    events.push({ u0: u, f: 0, done: false });
+    for (const c of landCells) if (NU[c * 3] * nx + NU[c * 3 + 1] * ny + NU[c * 3 + 2] * nz >= cosr) mark(c, id);
+  }
+  gone += removed; gain(removed); lastGain = removed;
+  rings.push({ n: [nx, ny, nz], t0: performance.now(), km });
+  burst(nx, ny, nz, km, boosted);
+  if (w.core) {                                                         // 지구 절반의 왜곡은 지구의 핵까지 닿는다
+    coreBroken = ended = true; brokenAt = performance.now(); const days = u - U_START;
+    document.getElementById("end-title").textContent = "지구의 핵이 파괴됐어요";
+    document.getElementById("end-text").textContent = Math.floor(days / 365) + "년 " + Math.floor(days % 365) + "일째, 지구 절반을 한 번에 왜곡했어요. 지구를 살리지 못했어요.";
+    setTimeout(() => { if (coreBroken) document.getElementById("end").style.display = "block"; }, 2600);
+  }
+  return true;
+}
+
+/* ---------- three.js ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+scene.add(camera); scene.add(new THREE.AmbientLight(0xffffff, .38));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.0); scene.add(sun);
+const SUN = new THREE.Vector3(1, .25, .4).normalize(); let sunAngle = .6;
+const toWorld = (x, y, z, r = R) => [r * x, r * z, -r * y];           // 라벨 좌표(z가 북쪽) → 화면 좌표(y가 북쪽)
+const globeGeo = new THREE.BufferGeometry();
+(() => {
+  const pos = new Float32Array(NC * 18), nor = new Float32Array(NC * 18);
+  const pt = (lat, lon) => { const a = lat * RAD, b = lon * RAD; return toWorld(Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)); };
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const la1 = 90 - j, la0 = la1 - 1, lo0 = -180 + i, lo1 = lo0 + 1;
+    const nw = pt(la1, lo0), ne = pt(la1, lo1), sw = pt(la0, lo0), se = pt(la0, lo1), o = (j * NX + i) * 18;
+    [nw, sw, ne, ne, sw, se].forEach((p, k) => { pos.set(p, o + k * 3); nor.set([p[0] / R, p[1] / R, p[2] / R], o + k * 3); });
+  }
+  globeGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); globeGeo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  globeGeo.setAttribute("tint", new THREE.BufferAttribute(new Float32Array(NC * 18), 3));
+  globeGeo.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(NC * 6), 1));
+})();
+const UNI = { sunDir: { value: SUN }, pulse: { value: 0 }, clean: { value: 0 }, time: { value: 0 }, dead: { value: 0 }, wc: { value: new THREE.Vector3(0, 1, 0) }, wr: { value: .1 }, ws: { value: 0 } };
+const globe = new THREE.Mesh(globeGeo, new THREE.ShaderMaterial({ uniforms: UNI, vertexShader: `
+  attribute vec3 tint; attribute float glow; varying vec3 vTint; varying float vGlow; varying vec3 vN; varying vec3 vView; varying float vPull;
+  uniform vec3 wc; uniform float wr; uniform float ws;
+  void main() { vTint = tint; vGlow = glow; vN = normalize(position);
+    float dd = acos(clamp(dot(vN, wc), -1., 1.)), pull = ws * exp(-dd * dd / (wr * wr * 5.)); vPull = pull;
+    vec3 pos = normalize(mix(vN, wc, pull * .72)) * length(position) * (1. - .05 * pull);          // 왜곡 쪽으로 땅이 길게 끌려 들어간다
+    vec4 mv = modelViewMatrix * vec4(pos, 1.); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`, fragmentShader: `
+  uniform vec3 sunDir; uniform float pulse; uniform float dead; uniform float time; varying float vPull; varying vec3 vTint; varying float vGlow; varying vec3 vN; varying vec3 vView;
+  void main() {
+    float d = dot(vN, sunDir), day = smoothstep(-.18, .22, d);
+    vec3 col = vTint * (.10 + day * (.30 + .85 * max(d, 0.)));
+    col += vGlow * vec3(1., .74, .38) * (1. - day) * 1.5;                 // 밤 쪽의 도시 불빛
+    col += pulse * .05 * vec3(.6, .5, 1.);
+    col = mix(col, vec3(.75, .6, 1.) * (.4 + col), vPull * .7);
+    float crack = pow(abs(sin(vN.x * 9. + sin(vN.y * 7. + time)) * sin(vN.y * 11. + vN.z * 8.) * sin(vN.z * 13. - vN.x * 5.)), .35);
+    col = mix(col, mix(vec3(1., .45, .1), vec3(.05, .02, .02), crack), dead);   // 핵이 파괴되면 땅이 갈라지고 식는다
+    gl_FragColor = vec4(col, 1.);
+  }` })); scene.add(globe);
+const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 64, 32), new THREE.ShaderMaterial({ uniforms: UNI, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide, vertexShader: `
+  varying vec3 vN; varying vec3 vW;
+  void main() { vN = normalize(normalMatrix * normal); vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `
+  uniform vec3 sunDir; uniform float pulse; uniform float clean; uniform float dead; varying vec3 vN; varying vec3 vW;
+  void main() {
+    float rim = pow(clamp(.72 + dot(vN, vec3(0., 0., 1.)), 0., 1.), 3.2);
+    vec3 c = mix(vec3(.72, .52, .30), vec3(.35, .65, 1.), clean) * (.55 + .6 * smoothstep(-.3, .5, dot(vW, sunDir)));
+    c += pulse * vec3(.55, .40, 1.) * .9;                                 // Core의 공명이 뛸 때 대기가 빛난다
+    c = mix(c, vec3(1., .22, .05), dead);
+    gl_FragColor = vec4(c * rim, rim);
+  }` })); scene.add(atmo);
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(R * 1.022, 96, 48), new THREE.ShaderMaterial({ uniforms: UNI, transparent: true, depthWrite: false, vertexShader: `
+  varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `
+  uniform vec3 sunDir; uniform float time; uniform float clean; varying vec3 vP;
+  float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float n(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+  void main() {
+    vec3 p = vP * 3.2 + vec3(time * .02, 0., time * .012); p.y *= 2.2;
+    float v = n(p) * .55 + n(p * 2.1) * .3 + n(p * 4.3) * .15;
+    float a = smoothstep(.56, .74, v) * .8, d = dot(vP, sunDir);
+    vec3 c = mix(vec3(.62, .55, .46), vec3(1.), clean) * (.12 + .95 * smoothstep(-.15, .35, d));
+    gl_FragColor = vec4(c, a);
+  }` })); scene.add(clouds);
+(() => {                                                                  // 별
+  const n = 1800, pos = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { const z = 1 - 2 * (k + .5) / n, r = Math.sqrt(1 - z * z), t = k * 2.399963; pos.set([1500 * r * Math.cos(t), 1500 * z, 1500 * r * Math.sin(t)], k * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: .8 })));
+})();
+/* 관측선: 궤도를 도는 관측자의 배. 왜곡은 여기서 나간다 */
+const ship = new THREE.Group();
+ship.add(new THREE.Mesh(new THREE.TorusGeometry(3.2, .55, 8, 28), new THREE.MeshLambertMaterial({ color: 0xcfd3e6, emissive: 0x2a2444 })));
+ship.add(new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), new THREE.MeshBasicMaterial({ color: 0xbfa6ff })));
+/* 관측선은 그리지 않는다: 관측자는 소행성에 있고, 빛 알갱이는 보는 쪽으로 온다 */
+const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xe9ddff, transparent: true })); beam.visible = false; beam.frustumCulled = false; scene.add(beam);
+/* 빛 알갱이: 사라진 것이 에너지가 되어 관측선으로 올라간다 */
+const NM = 4000, motePos = new Float32Array(NM * 3).fill(9999), moteFrom = new Float32Array(NM * 3), moteT0 = new Float64Array(NM).fill(-1e9); let moteNext = 0;
+const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xd9c9ff, size: 2.6, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); motes.frustumCulled = false; scene.add(motes);
+const domes = [];
+function burst(nx, ny, nz, km, boosted) {
+  const now = performance.now(), a = Math.max(km / KM, minA()), w = toWorld(nx, ny, nz, 1), c = new THREE.Vector3(w[0], w[1], w[2]);
+  const e1 = new THREE.Vector3(0, 1, 0).cross(c).normalize(); if (e1.lengthSq() < .1) e1.set(1, 0, 0); const e2 = c.clone().cross(e1);
+  const count = km < 1 ? 24 : km < 60 ? 90 : boosted ? 520 : 320;
+  for (let k = 0; k < count; k++) {
+    const rr = a * Math.sqrt((k + .5) / count), th = k * 2.399963, m = moteNext; moteNext = (moteNext + 1) % NM;
+    V3.copy(c).multiplyScalar(Math.cos(rr)).addScaledVector(e1, Math.sin(rr) * Math.cos(th)).addScaledVector(e2, Math.sin(rr) * Math.sin(th)).multiplyScalar(R * 1.005);
+    moteFrom.set([V3.x, V3.y, V3.z], m * 3); moteT0[m] = now + (k % 40) * 18;
+  }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14), new THREE.MeshBasicMaterial({ color: boosted ? 0xfff0c8 : 0xcbb6ff, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  dome.position.copy(c).multiplyScalar(R); dome.userData = { t0: now, r: R * Math.sin(a) }; scene.add(dome); domes.push(dome);
+  beam.geometry.setFromPoints([ship.position.clone(), c.clone().multiplyScalar(R)]); beam.visible = false; beam.userData.t0 = now;
+}
+/* 빨려 들어감: 둘레의 것이 긴 줄이 되어 왜곡의 가운데로 끌려 들어간 뒤 터진다 */
+const NS = 220, suckPos = new Float32Array(NS * 6), suckGeo = new THREE.BufferGeometry(); suckGeo.setAttribute("position", new THREE.BufferAttribute(suckPos, 3));
+const suckLines = new THREE.LineSegments(suckGeo, new THREE.LineBasicMaterial({ color: 0xe4d6ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); suckLines.frustumCulled = false; suckLines.visible = false; scene.add(suckLines);
+const SC = new THREE.Vector3(), SE1 = new THREE.Vector3(), SE2 = new THREE.Vector3();
+function suckFrame(pn, s) {                                              // s: 0(시작) → 1(터짐)
+  const a = Math.max(pn.km / KM, minA()), w = toWorld(pn.n[0], pn.n[1], pn.n[2], 1);
+  SC.set(w[0], w[1], w[2]); SE1.set(0, 1, 0).cross(SC); if (SE1.lengthSq() < 1e-4) SE1.set(1, 0, 0); SE1.normalize(); SE2.copy(SC).cross(SE1);
+  const put = (o, rho, th, lift) => { V3.copy(SC).multiplyScalar(Math.cos(rho)).addScaledVector(SE1, Math.sin(rho) * Math.cos(th)).addScaledVector(SE2, Math.sin(rho) * Math.sin(th)).multiplyScalar(R * lift); suckPos[o] = V3.x; suckPos[o + 1] = V3.y; suckPos[o + 2] = V3.z; };
+  for (let k = 0; k < NS; k++) {
+    const th = k * 2.399963, rho0 = Math.min(1.5, a * (1.1 + 2.4 * quasi(k, 11))), lag = .35 * quasi(11, k), q = clamp((s - lag) / (1 - lag));
+    const head = rho0 * (1 - q * q * q), tail = rho0 * (1 - Math.pow(clamp(q - .28 - .3 * q), 3));       // 가까워질수록 빨라져서 줄이 길어진다
+    put(k * 6, head, th + .9 * q * q, 1.006 + .03 * q * (1 - q)); put(k * 6 + 3, tail, th + .9 * Math.pow(clamp(q - .28 - .3 * q), 2), 1.006);
+  }
+  suckGeo.attributes.position.needsUpdate = true; suckLines.visible = true; suckLines.material.opacity = .25 + .75 * s;
+  suckLines.material.color.setHex(pn.km >= GAME.coreKm ? 0xff8a6a : 0xe4d6ff);
+  UNI.wc.value.copy(SC); UNI.wr.value = a; UNI.ws.value = s * s;
+}
+const MAXTREE = 14000;
+const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(.5, 1, 5).translate(0, .5, 0), new THREE.MeshLambertMaterial(), MAXTREE);
+trees.frustumCulled = false; scene.add(trees);
+const MAXT = 9000;
+const towers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), new THREE.MeshLambertMaterial(), MAXT);
+towers.frustumCulled = false; scene.add(towers);
+const M4 = new THREE.Matrix4(), QT = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0), COL = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+for (let k = 0; k < MAXT; k++) towers.setColorAt(k, COL.setRGB(1, 1, 1));
+for (let k = 0; k < MAXTREE; k++) { trees.setColorAt(k, COL.setRGB(1, 1, 1)); trees.setMatrixAt(k, ZERO); }
+const ZCOL = GAME.cultures.map(c => new THREE.Color(c.color));
+const rings = [], ringGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 65 }, (_, k) => new THREE.Vector3(Math.cos(k / 64 * 2 * Math.PI), 0, Math.sin(k / 64 * 2 * Math.PI))));
+const aim = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xd9c8ff })); aim.visible = false; scene.add(aim);
+function placeRing(obj, n, km, grow = 1) {
+  const a = km / KM * grow, w = toWorld(n[0], n[1], n[2], 1);
+  obj.position.set(w[0], w[1], w[2]).multiplyScalar(R * Math.cos(a) * 1.004);
+  obj.quaternion.setFromUnitVectors(UPV, V3.set(w[0], w[1], w[2])); obj.scale.setScalar(R * Math.sin(a) * 1.004);
+}
+
+const C_OCEAN = [.1, .27, .47], C_CITY = [.45, .43, .42], C_WAVE = [.5, .38, .85], C_SOIL = [.4, .29, .19], C_GRASS = [.36, .62, .28], C_FOREST = [.1, .4, .2];
+/* ---------- 가까이 볼 때: 0.25도 칸의 해안선과 도시(나라·대륙 단계) ---------- */
+const lcol = new Float32Array(NC * 3).fill(.4), glow1 = new Float32Array(NC), OC = [.1, .27, .47];
+const PW = 160, DW = DETAIL.w, DH = DETAIL.h;
+const patchGeo = new THREE.BufferGeometry();
+patchGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(PW * PW * 18), 3));
+patchGeo.setAttribute("tint", new THREE.BufferAttribute(new Float32Array(PW * PW * 18), 3));
+patchGeo.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(PW * PW * 6), 1));
+const patch = new THREE.Mesh(patchGeo, globe.material); patch.frustumCulled = false; patch.visible = false; scene.add(patch);
+const PT = { i0: -9999, j0: -9999 };
+/* 고을 층: 나라(90 km)와 마을(3 km) 사이를 채운다. 보는 자리에 붙인 평면에 길, 집터, 들판 무늬를 세계 좌표(km)에 맞춰 그린다.
+   무늬는 정해진 해시로만 만들고(무작위 없음), 사람이 사라진 칸에서는 집터와 길이 걷히고 들판 무늬만 남는다. 값은 후보 */
+const FINE = { half: 60, uni: { off: { value: new THREE.Vector2() }, fade: { value: 0 }, dens: { value: 0 }, lit: { value: 1 }, wild: { value: 0 } } };
+const fine = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: FINE.uni, transparent: true, depthTest: false, depthWrite: false, extensions: { derivatives: true },
+  vertexShader: `varying vec2 vP; void main() { vP = position.xy * ${FINE.half}.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `uniform vec2 off; uniform float fade; uniform float dens; uniform float lit; uniform float wild; varying vec2 vP;
+  float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+  /* 간격 s(km)의 길 그물: 칸마다 해시로 일부 길을 빼서 반듯한 바둑판이 되지 않게 한다. 화면에서 너무 촘촘해지면 흐려진다 */
+  float roads(vec2 p, float s, float keep) {
+    vec2 q = p / s, c = floor(q), f = abs(fract(q) - .5), w = fwidth(q) * 1.2 + .012;
+    float ax = smoothstep(.5 - w.x, .5, f.x) * step(h(vec2(floor(q.x + .5), c.y) + s) , keep);
+    float ay = smoothstep(.5 - w.y, .5, f.y) * step(h(vec2(c.x, floor(q.y + .5)) + s * 3.1), keep);
+    return max(ax, ay) * clamp(1.6 - max(w.x, w.y) * 7., 0., 1.);
+  }
+  void main() {
+    vec2 p = vP + off; float edge = 1. - smoothstep(.72, 1., length(vP) / ${FINE.half}.);
+    float town = smoothstep(.02, .5, dens);
+    float r = max(roads(p, 8., .8) * .9, max(roads(p, 2., .7) * .75 * smoothstep(.05, .3, dens), roads(p, .5, .75) * .6 * smoothstep(.25, .6, dens)));
+    /* 집터: 125 m 칸. 사람이 많을수록 채워진다 */
+    vec2 b = p / .125, bc = floor(b), bf = abs(fract(b) - .5); float bw = max(fwidth(b.x), fwidth(b.y));
+    float quarter = smoothstep(.3, .62, n(bc * .07 + 3.) * .65 + n(bc * .31) * .35 + dens * .28 - .14);   /* 집이 모인 동네와 빈 들이 섞인다 */
+    float block = step(h(bc), dens * .8 * quarter) * step(max(bf.x, bf.y), .36) * clamp(1.4 - bw * 2.2, 0., 1.) * smoothstep(.1, .4, dens);
+    /* 들판: 큰 얼룩과 작은 얼룩 */
+    float m = n(p * .11) * .6 + n(p * .9) * .4, patchy = (m - .5) * (.22 + .25 * wild);
+    vec3 col = vec3(.5 + patchy * 2.); float a = abs(patchy) * 1.1;
+    col = mix(col, vec3(.86, .82, .74), block); a = max(a, block * .85);
+    col = mix(col, vec3(.2, .19, .18), r * town); a = max(a, r * town * .8);
+    gl_FragColor = vec4(col * lit, a * fade * edge);
+  }` }));
+fine.renderOrder = 5; fine.visible = false; scene.add(fine);
+function fineFrame() {
+  const a = altM(), fade = clamp((140000 - a) / 80000) * (ended ? 0 : 1);
+  fine.visible = fade > 0 && !!hover; if (!fine.visible) return;
+  const n = hover, c = cellOf(n), w = toWorld(n[0], n[1], n[2], R * 1.0009), lat = Math.asin(clamp(n[2], -1, 1)), lon = Math.atan2(n[1], n[0]);
+  const up = new THREE.Vector3(w[0], w[1], w[2]).normalize(), north = new THREE.Vector3(0, 1, 0).addScaledVector(up, -up.y).normalize(), east = new THREE.Vector3().crossVectors(north, up).normalize();
+  const k = FINE.half / M_PER * 1000;                                    /* 평면의 반쪽 길이(지구 단위) */
+  fine.matrixAutoUpdate = false; fine.matrix.makeBasis(east.multiplyScalar(k), north.multiplyScalar(k), up).setPosition(w[0], w[1], w[2]); fine.matrixWorldNeedsUpdate = true;
+  /* 무늬가 세계에 붙어 있도록, 보는 자리의 동서·남북 거리(km)를 무늬의 주기 512 km로 나눈 나머지를 넘긴다 */
+  const P = 512, ex = lon * Math.cos(lat) * KM, ny = lat * KM;
+  FINE.uni.off.value.set(((ex % P) + P) % P, ((ny % P) + P) % P);
+  const land = area[c] > 0, d = land ? (CV ? CIV.dwell(CV, c) * CIV.P.hh : pop[c]) / area[c] : 0;
+  FINE.uni.dens.value = clamp(Math.sqrt(d / 900)); FINE.uni.wild.value = land ? clamp(1 - d / 60) : 0;
+  FINE.uni.fade.value = land ? fade : 0;
+  const sd = up.dot(SUN), day = clamp((sd + .18) / .4); FINE.uni.lit.value = .2 + day * (.5 + .7 * Math.max(sd, 0));
+}
+function patchPlace(force) {                                             // 화면 가운데 둘레 40도를 세밀한 칸으로 덮는다
+  const show = cam.dist - R < 60 && !!hover; patch.visible = show; towers.visible = !coreBroken && cam.dist - R > 60; clouds.visible = !coreBroken && cam.dist - R > 12;
+  if (!show) { cityMesh.count = 0; return; }
+  const lat = Math.asin(clamp(hover[2], -1, 1)) / RAD, lon = Math.atan2(hover[1], hover[0]) / RAD;
+  const j0 = clamp(Math.round((90 - lat) * 4) - PW / 2, 0, DH - PW), i0 = Math.round((lon + 180) * 4) - PW / 2;
+  if (!force && Math.abs(i0 - PT.i0) < 24 && Math.abs(j0 - PT.j0) < 24) { cityPaint(); return; }
+  PT.i0 = i0; PT.j0 = j0;
+  const pos = patchGeo.attributes.position.array, RR = 1.0005;
+  const pt = (jj, ii) => { const a = (90 - jj / 4) * RAD, b = (-180 + ii / 4) * RAD; return toWorld(Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a), R * RR); };
+  for (let j = 0; j < PW; j++) for (let i = 0; i < PW; i++) {
+    const nw = pt(j0 + j, i0 + i), ne = pt(j0 + j, i0 + i + 1), sw = pt(j0 + j + 1, i0 + i), se = pt(j0 + j + 1, i0 + i + 1), o = (j * PW + i) * 18;
+    pos.set(nw, o); pos.set(sw, o + 3); pos.set(ne, o + 6); pos.set(ne, o + 9); pos.set(sw, o + 12); pos.set(se, o + 15);
+  }
+  patchGeo.attributes.position.needsUpdate = true; patchPaint();
+}
+function patchPaint() {
+  if (!patch.visible || PT.j0 < 0) return;
+  const col = patchGeo.attributes.tint.array, glw = patchGeo.attributes.glow.array;
+  for (let j = 0; j < PW; j++) { const row = DETAIL.rows[PT.j0 + j], cj = (PT.j0 + j) >> 2;
+    for (let i = 0; i < PW; i++) {
+      const ii = ((PT.i0 + i) % DW + DW) % DW, lf = +row[ii] / 9, c = cj * NX + (ii >> 2), q = j * PW + i, has = land[c] > 0;
+      const r = lerp(OC[0], has ? lcol[c * 3] : .42, lf), g = lerp(OC[1], has ? lcol[c * 3 + 1] : .5, lf), b = lerp(OC[2], has ? lcol[c * 3 + 2] : .32, lf), gl = has ? glow1[c] * lf * .6 : 0;
+      for (let k = 0, o = q * 18; k < 6; k++, o += 3) { col[o] = r; col[o + 1] = g; col[o + 2] = b; glw[q * 6 + k] = gl; }
+    } }
+  patchGeo.attributes.tint.needsUpdate = patchGeo.attributes.glow.needsUpdate = true; cityPaint();
+}
+const MAXCITY = 2500, CITY = DETAIL.cities.map(([la, lo, p]) => { const a = la * RAD, b = lo * RAD; return { n: [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)], p, c: Math.min(NY - 1, Math.floor(90 - la)) * NX + (Math.floor(lo + 180) + NX) % NX }; });
+const cityMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: 0xd8cfc4, emissive: 0x4a3a22 }), MAXCITY);
+cityMesh.frustumCulled = false; cityMesh.count = 0; scene.add(cityMesh);
+/* 그 칸의 건물 갈래에서 나오는 높이 배수: 작은 집만 있으면 낮고, 높은 건물이 많을수록 높다 */
+const SH = new Float64Array(5);
+function civTall(c) { CIV.shares(CV, c, SH); return .45 + .25 * SH[1] + .7 * SH[2] + 1.3 * SH[3] + 2.2 * SH[4]; }
+function civOf(c) { if (!CV || c < 0) return null; const o = c * 5, N = [0, 0, 0, 0, 0]; let s = 0; for (let t = 0; t < 5; t++) { N[t] = CV.N[o + t]; s += N[t]; } if (s > 0) for (let t = 0; t < 5; t++) N[t] /= s;
+  return { mix: N, stage: CIV.stage(CV, c), tech: CV.K[c], road: CV.road[c], fill: pop[c] > 0 ? clamp(CIV.dwell(CV, c) * CIV.P.hh / pop[c], 0, 2) : 0 }; }
+function cityPaint() {                                                   // 도시: 사람이 남아 있는 만큼만 보인다
+  let t = 0;
+  if (patch.visible && hover && !coreBroken) {
+    const alt = cam.dist - R, cosr = Math.cos(Math.min(.5, alt * .012 + .03)), wide = clamp(alt * .012, .012, .3);
+    for (const ct of CITY) {
+      if (t >= MAXCITY) break;
+      if (ct.n[0] * hover[0] + ct.n[1] * hover[1] + ct.n[2] * hover[2] < cosr) continue;
+      const left = dens0[ct.c] > 0 ? clamp((CV ? CIV.dwell(CV, ct.c) * CIV.P.hh : pop[ct.c]) / (dens0[ct.c] * area[ct.c]), 0, 1.6) : 0; if (left < .03) continue;
+      const tall = CV ? civTall(ct.c) : 1;
+      const w = toWorld(ct.n[0], ct.n[1], ct.n[2]); V3.set(w[0], w[1], w[2]); QT.setFromUnitVectors(UPV, S3.set(w[0] / R, w[1] / R, w[2] / R));
+      const sz = wide * (.5 + Math.pow(ct.p / 1e6, .3)) * Math.sqrt(left); S3.set(sz, sz * (.6 + 1.2 * Math.pow(ct.p / 1e7, .3)) * tall, sz);
+      cityMesh.setMatrixAt(t++, M4.compose(V3, QT, S3));
+    }
+  }
+  cityMesh.count = t; cityMesh.instanceMatrix.needsUpdate = true;
+}
+let intro = false;   /* 시작은 지구 전체의 모습으로 고정한다. 스스로 확대하지 않는다 */
+function paint() {
+  const col = globeGeo.attributes.tint.array, glw = globeGeo.attributes.glow.array; let cover = 0, waveArea = 0, t = 0, tr = 0;
+  const murk = 1 - clamp(recovered * 1.3);
+  OC[0] = lerp(C_OCEAN[0], .2, murk * .5); OC[1] = lerp(C_OCEAN[1] + .03, .3, murk * .5); OC[2] = lerp(C_OCEAN[2], .36, murk * .5);
+  for (const ev of events) if (!ev.done) { ev.f = manifested(ev.u0, u); if (u - ev.u0 > 150) { ev.f = 1; ev.done = true; } }
+  for (let c = 0; c < NC; c++) {
+    const lf = land[c]; let r = lerp(C_OCEAN[0], .2, murk * .5), g = lerp(C_OCEAN[1] + .05 * Math.abs(NU[c * 3 + 2]), .3, murk * .5), b = lerp(C_OCEAN[2], .36, murk * .5), glow = 0;
+    if (lf > 0) {
+      let lr, lg, lb;
+      const d = area[c] > 0 ? pop[c] / area[c] : 0, city = clamp(Math.pow(d / densMax, .35) * 1.3);
+      if (batch[c] >= 0) {
+        const ev = events[batch[c]], age = u - ev.u0, f = ev.f;
+        const late = age - GAME.lateDays;                                   // 절반의 땅은 맨땅으로 남아 있다가 늦게 자라기 시작한다
+        const grass = (.5 * clamp((age - GAME.grassFrom) / GAME.grassDays) + .5 * clamp((late - GAME.grassFrom) / GAME.grassDays)) * f;
+        const forest = (.5 * Math.sqrt(clamp((age - GAME.forestFrom) / GAME.forestDays)) + .5 * Math.sqrt(clamp((late - GAME.forestFrom) / GAME.forestDays))) * clamp(.25 + e0[c] / area[c] / GAME.forestRef) * f;
+        const wv = 1 + .5 * pulse;                                          // 파동 상태의 땅은 공명이 뛸 때 빛난다
+        lr = lerp(C_WAVE[0] * wv, C_SOIL[0], f); lg = lerp(C_WAVE[1] * wv, C_SOIL[1], f); lb = lerp(C_WAVE[2] * wv, C_SOIL[2], f);
+        glow = (1 - f) * .25;
+        lr = lerp(lr, C_GRASS[0], grass); lg = lerp(lg, C_GRASS[1], grass); lb = lerp(lb, C_GRASS[2], grass);
+        const deep = .6 + 1.6 * (share[c] - .25);                           // 세계 축 쪽을 향한 땅일수록 숲이 짙다
+        lr = lerp(lr, C_FOREST[0], forest); lg = lerp(lg, C_FOREST[1] / deep * .8, forest); lb = lerp(lb, C_FOREST[2], forest);
+        if (f < .98) waveArea += area[c] * (1 - f);
+        if (city < .08) cover += area[c] * grass;
+        if (forest > .12 && tr < MAXTREE && lf > .4) {
+          const w = toWorld(NU[c * 3], NU[c * 3 + 1], NU[c * 3 + 2]), tall = (.5 + 2.2 * forest) * (.7 + .6 * quasi(c, 3)) * (.7 + 1.2 * (share[c] - .25) * 4 * .5);
+          V3.set(w[0], w[1], w[2]); QT.setFromUnitVectors(UPV, S3.set(w[0] / R, w[1] / R, w[2] / R)); S3.set(.9 + forest * .5, tall, .9 + forest * .5);
+          trees.setMatrixAt(tr, M4.compose(V3, QT, S3)); trees.setColorAt(tr, COL.setRGB(.08 + .1 * quasi(c, 7), .34 + .2 * quasi(7, c), .16)); tr++;
+        }
+      } else { lr = wild[c * 3]; lg = wild[c * 3 + 1]; lb = wild[c * 3 + 2]; if (city < .02) cover += area[c]; }
+      lr = lerp(lr, C_CITY[0], city * .85); lg = lerp(lg, C_CITY[1], city * .85); lb = lerp(lb, C_CITY[2], city * .85);
+      glow = Math.max(glow, city * city * 1.1) * lf;
+      lcol[c * 3] = lr; lcol[c * 3 + 1] = lg; lcol[c * 3 + 2] = lb; glow1[c] = glow;
+      r = lerp(r, lr, lf); g = lerp(g, lg, lf); b = lerp(b, lb, lf);
+      if (t < MAXT && d > densMax * .008) {
+        const w = toWorld(NU[c * 3], NU[c * 3 + 1], NU[c * 3 + 2]), h = .2 + 6 * Math.pow(d / densMax, .45);
+        V3.set(w[0], w[1], w[2]); QT.setFromUnitVectors(UPV, S3.set(w[0] / R, w[1] / R, w[2] / R)); S3.set(.45, h, .45);
+        towers.setMatrixAt(t, M4.compose(V3, QT, S3)); towers.setColorAt(t, COL.copy(ZCOL[zone[c]]).lerp(COL2, .35)); t++;
+      }
+    }
+    for (let k = 0, o = c * 18; k < 6; k++, o += 3) { col[o] = r; col[o + 1] = g; col[o + 2] = b; glw[c * 6 + k] = glow; }
+  }
+  for (let k = t; k < lastT; k++) towers.setMatrixAt(k, ZERO);
+  patchPaint();
+  lastT = t; towers.instanceMatrix.needsUpdate = true; towers.instanceColor.needsUpdate = true;
+  for (let k = tr; k < lastTr; k++) trees.setMatrixAt(k, ZERO);
+  lastTr = tr; trees.instanceMatrix.needsUpdate = true; trees.instanceColor.needsUpdate = true; treeCount = tr;
+  globeGeo.attributes.tint.needsUpdate = true; globeGeo.attributes.glow.needsUpdate = true; recovered = cover / landArea; waveShare = waveArea / landArea;
+}
+const COL2 = new THREE.Color(1, 1, 1); let lastT = MAXT, waveShare = 0, lastTr = MAXTREE, treeCount = 0;
+
+/* ---------- 시점과 누르기 ---------- */
+const cam = { az: 2.2, pol: 1.15, dist: 330 };
+/* 소행성의 궤도: 지구까지의 거리가 궤도를 따라 달라지고, 보이는 크기는 거리 ÷ 배율이다 */
+const ORB = { t: 0, k: 1 }; cam.mag = 1;
+const VEL = { x: GAME.velBase, y: 0, o: GAME.velBase, t: GAME.velBase };   /* o: 궤도가 스스로 도는 빠르기, t: 그 목표, x · y: 지금 화면이 움직이는 빠르기 */
+const orbitMul = () => VEL.o / GAME.velBase;
+function orbitStep(d) { ORB.k = clamp(ORB.k + d, 0, GAME.orbitSpeeds.length - 1); VEL.t = GAME.orbitSpeeds[ORB.k] * GAME.velBase; hud(); return orbitMul(); }   /* Q · E: 정해 둔 빠르기로 바로 맞춘다 */
+addEventListener("keydown", e => { if (e.repeat) return; if (e.code === "KeyQ") orbitStep(-1); else if (e.code === "KeyE") orbitStep(1); });
+const orbitD = () => GAME.orbitNear + (GAME.orbitFar - GAME.orbitNear) * .5 * (1 + Math.cos(ORB.t));
+function applyZoom() { cam.mag = clamp(cam.mag, 1, orbitD() / ALT_MIN); cam.dist = R + orbitD() / cam.mag; placeCamera(); patchPlace(false); }
+const altKm = () => (cam.dist - R) / R * KM, minA = () => clamp((cam.dist - R) / R * .12, .0004, .028);
+const STAGES = [[5000, "지구"], [1200, "대륙"], [90, "나라"], [3, "고을"], [0, "마을"]];       // 보는 높이(km)에 따른 단계
+const stageName = () => STAGES.find(s => altKm() >= s[0])[1];
+/* 1인칭: 눈은 소행성(궤도 위)에 그대로 있고, 확대는 망원경처럼 시야각을 좁혀서 한다. 다가가지 않는다.
+   cam.dist는 "그 배율로 보이는 만큼의 거리"로만 쓰고(단계, 빠르기 계산), 실제 눈의 자리는 지구에서 orbitD()만큼 떨어져 있다 */
+const FOV0 = 40;
+function placeCamera() {
+  const d = R + orbitD(), near = Math.max(1e-4, cam.dist - R);
+  camera.position.set(d * Math.sin(cam.pol) * Math.sin(cam.az), d * Math.cos(cam.pol), d * Math.sin(cam.pol) * Math.cos(cam.az)); camera.lookAt(0, 0, 0);
+  camera.fov = 2 * Math.atan(Math.min(1, near / orbitD()) * Math.tan(FOV0 * RAD / 2)) / RAD;
+  camera.near = orbitD() * .5; camera.far = d + R * 1.2 + 1500; camera.updateProjectionMatrix(); }
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ball = new THREE.Sphere(new THREE.Vector3(), R), HIT = new THREE.Vector3();
+function pick(e) { ndc.set(0, 0); /* 왜곡은 언제나 화면 가운데에서 */ ray.setFromCamera(ndc, camera); return ray.ray.intersectSphere(ball, HIT) ? [HIT.x / R, -HIT.z / R, HIT.y / R] : null; }
+let drag = null;
+const el = renderer.domElement;
+function holdMax() {                                                     // 지금 낼 수 있는 가장 큰 왜곡
+  if (charge >= 1) return Math.min(levelKm(), GAME.coreKm - 1);
+  return Math.min(levelKm(), GAME.maxKm);
+}
+function heldKm(now) {                                                   // 누르고 있는 동안 모인 왜곡의 크기
+  const max = holdMax(); if (max < GAME.km0) return 0;
+  const T = GAME.holdBase + GAME.holdPerLog * Math.log(max / GAME.km0);
+  return GAME.km0 * Math.pow(max / GAME.km0, clamp((now - drag.t0) / 1000 / T));
+}
+let hover = null;
+el.addEventListener("pointerdown", e => {
+  /* 마우스 오른쪽 단추: 확대, 왼쪽 단추: 축소. 왜곡은 스페이스(스페이스는 pointerId 99로 들어온다) */
+  if (e.pointerId !== 99 && e.pointerType === "touch") return;          /* 손가락으로는 화면의 단추로만 조작한다 */
+  if (e.pointerId !== 99) { if (e.button === 0) zoomIn = true; else if (e.button === 2) zoomOut = true; intro = false; return; }
+  intro = false;
+  if (holdMax() < altKm() * .02) { $("w-info").textContent = "왜곡이 너무 작아요. 마우스 왼쪽 단추로 더 확대해 주세요"; hintUntil = performance.now() + 1800; return; }
+  drag = { x: e.clientX, y: e.clientY, moved: false, t0: performance.now(), n: pick(e) }; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+el.addEventListener("pointermove", e => {
+  if (false && drag) {                                                  // 시점은 끌어서 돌리지 않는다
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (drag.moved || Math.hypot(dx, dy) >= 5) { drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; cam.az -= dx * .005; cam.pol = clamp(cam.pol - dy * .005, .1, 3.04); placeCamera(); }
+  }
+  hover = pick(e);
+});
+let zoomIn = false, zoomOut = false, hintUntil = 0;
+el.addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("pointerup", e => { if (e.pointerId !== 99 && e.pointerType !== "touch") { if (e.button === 0) zoomIn = false; else if (e.button === 2) zoomOut = false; } });
+/* 마을 화면으로 초점이 넘어갈 때는 누름 상태를 지우지 않는다 */
+addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("ground")) zoomIn = zoomOut = false; }, 0));
+/* 단추를 뗀 것을 놓쳤을 때를 대비해, 마우스가 움직일 때 실제로 눌린 단추를 다시 본다 */
+addEventListener("pointermove", e => { if (e.pointerType === "touch") return; if (!(e.buttons & 1)) zoomIn = false; if (!(e.buttons & 2)) zoomOut = false; });
+el.addEventListener("pointerup", e => {
+  if (e.pointerId !== 99) return;
+  if (drag && !drag.moved && drag.n) {
+    const km = heldKm(performance.now());
+    /* 가운데 점이 생기기 전(0.5초)에 떼면 취소된다 */
+    if (km >= GAME.km0 && !pending.length && performance.now() - drag.t0 >= 500) pending.push({ n: drag.n, km, t0: performance.now() - GAME.suckMs * .75 });   /* 누르는 동안 이미 감겨 있으므로 떼면 곧바로 터진다 */
+  }
+  drag = null;
+});
+el.addEventListener("wheel", e => {                                      // 휠: 축소(마을 → 나라 → 대륙 → 지구)
+  e.preventDefault();                                                   /* 휠로는 확대·축소하지 않는다(헷갈림). 화면이 밀리지 않게만 막는다 */
+}, { passive: false });
+/* 방향키: 땅 화면이 열려 있으면 그쪽으로 넘기고, 지구 화면에서는 지구를 돌린다(모으는 동안에는 안 움직임) */
+const keys = {};
+const WASD = { KeyW: "ArrowUp", KeyS: "ArrowDown", KeyA: "ArrowLeft", KeyD: "ArrowRight" };   // W A S D로 방향(방향키도 됨)
+function onKey(e, down) {
+  if (!/^Arrow/.test(e.code) && !WASD[e.code] && e.code !== "Space") return; e.preventDefault(); if (e.repeat) return;
+  if (groundOpen && e.code === "Space") { const g = $("ground").contentWindow; if (g && g.CE) g.CE.key(e.code, down); }   /* 마을에서는 왜곡만 마을로 넘긴다. 궤도 글쇠는 여기서 받는다 */
+  else if (e.code === "Space") { if (down !== !!keys.Space) { keys.Space = down; el.dispatchEvent(new PointerEvent(down ? "pointerdown" : "pointerup", { pointerId: 99 })); } }
+  else keys[WASD[e.code] || e.code] = down;
+}
+addEventListener("keydown", e => onKey(e, true)); addEventListener("keyup", e => onKey(e, false));
+/* 손가락 조작: 단추를 누르고 있는 동안 같은 글쇠·마우스 단추를 누른 것으로 친다 */
+if (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) {
+  document.body.classList.add("touch");
+  const send = (b, down) => {
+    b.classList.toggle("on", down);
+    if (b.dataset.z) { if (b.dataset.z === "in") zoomIn = down; else zoomOut = down; intro = false; }
+    else dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code: b.dataset.k, cancelable: true }));
+    if (down && window.SFX && SFX.resume) SFX.resume();
+  };
+  for (const b of document.querySelectorAll("#touch b")) {
+    b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) {} send(b, true); });
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, e => { e.stopPropagation(); if (b.classList.contains("on")) send(b, false); });
+    b.addEventListener("contextmenu", e => e.preventDefault());
+  }
+}
+function moveByKeys(dt) {
+  const f = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), r = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  /* 궤도의 빠르기는 관성을 가진다: 가는 쪽 글쇠를 누르면 천천히 빨라지고, 반대쪽을 누르면 천천히 줄어든다(떼면 그 빠르기를 지킨다).
+     빠르기의 단위는 "1초에 화면 너비의 몇 배"라서, 지구에서 마을까지 어느 배율에서도 화면이 흘러가는 느낌이 같다 */
+  { const busy = pending.length || (drag && !drag.moved && drag.n) || ended;
+    /* W A S D는 누르는 즉시 움직이고 떼는 즉시 멈춘다. 궤도가 스스로 도는 빠르기(Q · E)만 천천히 바뀐다 */
+    VEL.o += clamp(VEL.t - VEL.o, -GAME.velAcc * dt, GAME.velAcc * dt);
+    VEL.x = VEL.o + (busy ? 0 : r * GAME.velUp); VEL.y = busy ? 0 : f * GAME.velUp;
+    if (!busy && !groundOpen) {
+      const ang = Math.min(1, 2 * (cam.dist - R) * Math.tan(FOV0 * RAD / 2) / R);          /* 화면 너비에 해당하는 각(라디안) */
+      cam.az += dt * (VEL.x * ang / Math.max(.2, Math.sin(cam.pol)) + GAME.spinRad * ang); cam.pol = clamp(cam.pol - VEL.y * ang * dt, .1, 3.04);
+    } }
+  { const alt = cam.dist - R; ORB.t += dt * orbitMul() * 2 * Math.PI / GAME.orbitPeriod; if (gOp > 0) cam.mag = orbitD() / alt; applyZoom(); }   /* 마을을 보는 동안에는 보이는 크기를 지킨다 */   // 소행성이 궤도를 따라 움직여 보는 자리가 흘러간다
+  if (zoomOut) { cam.mag *= Math.exp(-dt * 1.5); applyZoom(); }   // 왼쪽 단추를 누르고 있는 동안 축소
+  if (zoomIn) {                                          // 오른쪽 단추를 누르고 있는 동안 확대(지구 → 대륙 → 나라 → 마을)
+    cam.mag *= Math.exp(dt * 1.5); applyZoom();
+    if (hover && area[cellOf(hover)] <= 0 && cam.dist - R < 1.25) { cam.mag = orbitD() / 1.25; applyZoom(); $("w-info").textContent = "여기는 바다예요"; hintUntil = performance.now() + 1200; }
+  }
+  if (f || r) intro = false;
+}
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+
+
+/* ---------- 공간이 가운데로 소용돌이치며 빨려 들어가는 모습(화면 전체를 비틀어 그린다) ---------- */
+const SW = { rt: null, scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+  uni: { tex: { value: null }, c: { value: new THREE.Vector2(.5, .5) }, rad: { value: .1 }, str: { value: 0 }, aspect: { value: 1 }, hot: { value: 0 } } };
+SW.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: SW.uni, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: `uniform sampler2D tex; uniform vec2 c; uniform float rad; uniform float str; uniform float aspect; uniform float hot; varying vec2 vUv;
+  void main() {
+    vec2 d = vUv - c; d.x *= aspect; float r = length(d), k = 1. - smoothstep(0., rad * 1.7, r);
+    float a = str * 7. * k * k, s = sin(a), co = cos(a);
+    d = mat2(co, -s, s, co) * d * (1. + str * 1.6 * k * k);                       // 돌리면서 바깥 것을 안으로 끌어온다
+    d.x /= aspect; vec3 col = texture2D(tex, c + d).rgb;
+    float hole = 1. - smoothstep(0., rad * .07 + .004, r);
+    /* 검은 원을 그리지 않는다: 둘레의 모습 자체가 제 빛깔을 지닌 채 굽고 돌며 한 점으로 모인다(마스터 문서 7절, 10절) */
+    col += mix(vec3(.45, .3, 1.), vec3(1., .45, .2), hot) * str * .07 * k * (1. - hole) * (.6 + .4 * sin(atan(d.y, d.x * aspect) * 3. + a * 2.));
+    gl_FragColor = vec4(col, 1.);
+  }` })));
+function drawFrame(str, cu, cv, rad, hot) {
+  if (str < .002) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+  const w = renderer.domElement.width, h = renderer.domElement.height;
+  if (!SW.rt || SW.rt.width !== w || SW.rt.height !== h) { if (SW.rt) SW.rt.dispose(); SW.rt = new THREE.WebGLRenderTarget(w, h); }
+  renderer.setRenderTarget(SW.rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  SW.uni.tex.value = SW.rt.texture; SW.uni.c.value.set(cu, cv); SW.uni.rad.value = rad; SW.uni.str.value = str; SW.uni.aspect.value = w / h; SW.uni.hot.value = hot || 0;
+  renderer.render(SW.scene, SW.cam);
+}
+
+/* ---------- 화면의 숫자 ---------- */
+const $ = id => document.getElementById(id), eok = v => v >= 1e8 ? (v / 1e8).toFixed(2) + "억" : v >= 1e4 ? (v / 1e4).toFixed(1) + "만" : Math.round(v) + "";
+function hud() {
+  const days = u - U_START;
+  $("h-date").textContent = Math.floor(days / 365) + "년 " + Math.floor(days % 365) + "일";
+  $("h-pop").textContent = eok(total) + " 명"; $("b-pop").style.width = total / GAME.capacity * 100 + "%";
+  $("h-rec").textContent = (recovered * 100).toFixed(1) + "%"; $("b-rec").style.width = recovered * 100 + "%";
+  $("h-ch").textContent = charge >= 1 ? "가득 참" : Math.floor(charge * 100) + "%"; $("b-ch").style.width = clamp(charge) * 100 + "%";
+  $("b-ch").style.background = charge >= 1 ? "#ffe9a8" : "#b79bff";
+  { const c = hover ? cellOf(hover) : -1, v = c >= 0 && area[c] > 0 ? civOf(c) : null; $("h-civ").textContent = v ? CIV.STAGES[v.stage] + " · 기술 " + v.tech.toFixed(1) + " · 길 " + v.road.toFixed(1) : "—"; }
+  $("h-stage").textContent = stageName() + " · " + fmtKm(altKm()) + " 앞";
+  $("h-orbit").textContent = fmtKm(orbitD() / R * KM) + " · 배율 ×" + (cam.mag < 10 ? cam.mag.toFixed(1) : Math.round(cam.mag));
+  { const m = orbitMul(); $("h-speed").textContent = (Math.abs(m) < .02 ? "멈춤" : m < 0 ? "거꾸로 ×" + (-m).toFixed(1) : "×" + m.toFixed(1)); }
+  $("h-gauge").textContent = Math.floor(gauge) + " / " + GAME.perEnergy + "명"; $("b-gauge").style.width = (100 * gauge / GAME.perEnergy) + "%";
+  { const L = ledger(); $("h-en").textContent = L.total < 10000 ? Math.round(L.total).toLocaleString() : eok(L.total); $("h-nat").textContent = (L.nature < 10000 ? Math.round(L.nature).toLocaleString() : eok(L.nature)) + (L.total > 0 ? " (" + Math.round(100 * L.nature / L.total) + "%)" : ""); $("b-nat").style.width = (L.total > 0 ? 100 * L.nature / L.total : 0) + "%"; } $("h-gone").textContent = eok(gone) + " 명"; $("h-wave").textContent = (waveShare * 100).toFixed(1) + "%";
+  cultures.forEach((c, k) => { $("w-pop" + k).textContent = eok(c.pop); $("w-b" + k).textContent = c.birth; $("w-d" + k).textContent = c.death; });
+  
+  if (!ended && total < 1 && gone > 0) { ended = true; $("end-text").textContent = Math.floor(days / 365) + "년 " + Math.floor(days % 365) + "일 만에 인류가 모두 사라졌어요. 이제 자연이 자라요."; $("end").style.display = "block"; }
+}
+$("w-rows").innerHTML = cultures.map((c, k) => `<tr><td><i style="background:${c.color}"></i>${c.name}</td><td id="w-pop${k}"></td>` +
+  ["birth", "death"].map(f => `<td><button data-k="${k}" data-f="${f}" data-d="-1">−</button> <span id="w-${f[0]}${k}"></span> <button data-k="${k}" data-f="${f}" data-d="1">+</button></td>`).join("") + "</tr>").join("");
+document.querySelectorAll("#w-rows button").forEach(b => b.onclick = () => { const c = cultures[+b.dataset.k]; c[b.dataset.f] = clamp(c[b.dataset.f] + +b.dataset.d, 0, 60); hud(); });
+document.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { speed = +b.dataset.speed; document.querySelectorAll("[data-speed]").forEach(x => x.classList.toggle("on", x === b)); });
+document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { warpKind = +b.dataset.w; document.querySelectorAll("[data-w]").forEach(x => x.classList.toggle("on", x === b)); });
+/* ---------- 땅 화면: 가까이 본 모습이 기본이고, 지구 화면은 멀리서 본 모습이다 ---------- */
+let groundOpen = false, lastSpot = null;
+const cellOf = n => Math.min(NY - 1, Math.floor(90 - Math.asin(clamp(n[2], -1, 1)) / RAD)) * NX + (Math.floor(Math.atan2(n[1], n[0]) / RAD + 180) + NX) % NX;
+/* 하나로 이어진 확대: 마을은 따로 여닫는 화면이 아니라, 같은 배율로 계속 확대하면 지구 화면 위에 겹쳐 나타난다.
+   높이 3,000 m부터 비치기 시작해 1,500 m에서 다 보이고, 1,700 m 아래에서는 조작이 마을에 걸린다. 값은 후보 */
+const M_PER = KM * 1000 / R, ALT_MIN = 15 / M_PER, G_SHOW = 3000, G_FULL = 1500, G_OPEN = 1700;
+const altM = () => (cam.dist - R) * M_PER;
+let gOp = 0, aimKey = "", aimSince = 0;
+function groundSync(now) {
+  const f = $("ground"), a = altM(), n = hover, c = n ? cellOf(n) : -1, isLand = c >= 0 && area[c] > 0;
+  const shown = gOp > 0;                                                 /* 마을이 비치고 있는 동안에는 다른 자리의 마을로 바꾸지 않는다 */
+  if (!shown && isLand && a < 300000 && !ended) {                    /* 가까워지면 그 자리의 마을을 미리 불러 둔다 */
+    const d = pop[c] / area[c], dens = pop[c] < 1 ? 0 : Math.min(3000, Math.max(d * 4, 300)), key = c + ":" + (dens > 0);
+    if (key !== aimKey) { aimKey = key; aimSince = now; }
+    if (f.dataset.key !== key && now - aimSince > 350) {
+      const lat = Math.asin(clamp(n[2], -1, 1)) / RAD, lon = Math.atan2(n[1], n[0]) / RAD;
+      f.dataset.key = key; f.src = "ground.html?v=" + BUILD + "&c=" + c + "&lat=" + lat.toFixed(3) + "&lon=" + lon.toFixed(3) + "&dens=" + Math.round(dens);
+    }
+  }
+  const g = f.contentWindow, ready = !!(f.dataset.key && (shown || f.dataset.key === aimKey) && g && g.CE && g.CE.setDist && g.document.readyState === "complete");
+  gOp = ready && (isLand || shown) && !ended ? clamp((G_SHOW - a) / (G_SHOW - G_FULL)) : 0;
+  f.style.opacity = gOp; f.style.visibility = gOp > 0 ? "visible" : "hidden";
+  const open = gOp > 0 && a < G_OPEN;
+  if (open !== groundOpen) { groundOpen = open; if (open) lastSpot = n; else { paint(); hud(); } }
+  if (gOp > 0) g.CE.setDist(clamp(a, 15, G_SHOW));
+}
+function openGround(n) { cam.mag = orbitD() / (400 / M_PER); applyZoom(); return true; }      /* 마을 높이로 확대한다 */
+function closeGround() { cam.mag = orbitD() / 1.6; applyZoom(); }                               /* 나라 높이로 축소한다 */
+function closeGroundNow() { $("ground").style.visibility = "hidden"; groundOpen = false; gOp = 0; closeGround(); for (const k in keys) keys[k] = false; patchPlace(true); paint(); hud(); }
+function setSpeed(v) { speed = v; document.querySelectorAll("[data-speed]").forEach(x => x.classList.toggle("on", +x.dataset.speed === v)); }
+function groundWarp(c, km, n) {                                          // 땅 화면에서 일어난 왜곡을 지구의 장부에 적는다
+  if (charge >= 1) { charge = 0; resonantShots++; }
+  warpsDone++;
+  const r = c >= 0 ? Math.min(pop[c], n) : 0; if (c >= 0) { pop[c] -= r; small[c] += Math.PI * km * km; }
+  gone += r; gain(r); lastGain = r;
+}
+function densest() { let b = landCells[0]; for (const c of landCells) if (pop[c] / area[c] > pop[b] / area[b] && land[c] > .8) b = c; return [NU[b * 3], NU[b * 3 + 1], NU[b * 3 + 2]]; }
+$("down").onclick = () => openGround(lastSpot || hover || densest());
+$("reset").onclick = () => { $("ground").dataset.key = ""; closeGroundNow(); populate0(); populate(0); paint(); hud(); };
+
+/* ---------- 돌리기 ---------- */
+function advanceDays(days) { if (coreBroken) return; const d = Math.min(days, CORE.hi - 3 - u); if (d <= 0) return; u += d; populate(d);
+  while (zeroAt < Z.length && Z[zeroAt] <= u) { charge = Math.min(1, charge + P[zeroAt] * GAME.chargePerPulse); pulse = Math.min(1, pulse + .35 + 1.2 * P[zeroAt]); zeroAt++; }   // Core의 세계 영점이 지날 때마다 맥박
+}
+let last = performance.now(), sincePaint = 1;
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  advanceDays(speed * dt); sincePaint += dt;
+  if (sincePaint > .15) { paint(); hud(); sincePaint = 0; }
+  if (coreBroken) { const t = clamp((now - brokenAt) / 2500); UNI.dead.value = t; clouds.visible = towers.visible = trees.visible = t < .5; globe.position.set(Math.sin(now / 23) * (1 - t) * 1.5, Math.cos(now / 17) * (1 - t) * 1.5, 0); }
+  else globe.position.set(0, 0, 0);
+  for (let k = pending.length - 1; k >= 0; k--) {                         // 빨려 들어간 뒤에 터지면서 왜곡이 일어난다
+    const pn = pending[k], s = (now - pn.t0) / GAME.suckMs;
+    if (s < 1) { suckFrame(pn, s); continue; }
+    pending.splice(k, 1); suckLines.visible = false; UNI.ws.value = 0; SFX.pop();
+    warp(pn.n[0], pn.n[1], pn.n[2], { km: pn.km }); paint(); hud(); sincePaint = 0;
+  }
+  {                                                                     // 겨눔 원과 모으는 중의 표시
+    const holding = drag && !drag.moved && drag.n && !ended && !pending.length, n = holding ? drag.n : hover, info = $("w-info"), max = holdMax();
+    aim.visible = !!n && !ended && !pending.length;
+    if (n) {
+      const km = holding ? heldKm(now) : Math.min(max, GAME.km0), core = km >= GAME.coreKm;
+      placeRing(aim, n, Math.max(km, altKm() * .006)); aim.material.color.setHex(core ? 0xff5a3c : km > 5000 ? 0xffb37a : 0xd9c8ff);
+      if (holding) { info.textContent = (core ? "지구 절반 · 핵이 파괴돼요 · " : "") + "반지름 " + fmtKm(km) + (charge >= 1 && !core ? " · 공명" : ""); info.style.color = core ? "#ff9a88" : ""; }
+    }
+    if (!holding && now > hintUntil) { info.textContent = max < GAME.km0 ? "" : (max < altKm() * .02 ? "마우스 왼쪽 단추로 확대해 주세요" : "스페이스를 누르고 있으면 모여요") + " · 지금 한계 " + fmtKm(max) + (lastGain > 0 ? " · 방금 +" + (lastGain < 100 ? lastGain.toFixed(1) : eok(lastGain)) + "명" : ""); info.style.color = ""; }
+  }
+  pulse = Math.max(0, pulse - dt * 1.8); UNI.pulse.value = pulse; UNI.clean.value = clamp(recovered * 1.3); UNI.time.value = now / 1000;
+  sunAngle = cam.az + 1.0 + .25 * Math.sin(now / 9000); SUN.set(Math.sin(sunAngle), .3, Math.cos(sunAngle)).normalize(); /* 보는 쪽이 낮이고 한쪽 끝에 밤이 걸린다 */ sun.position.copy(SUN).multiplyScalar(500);
+  const sa = now / 1000 * .16; ship.position.copy(camera.position);
+  if (beam.visible) { const t = (now - beam.userData.t0) / 450; beam.material.opacity = 1 - t; if (t >= 1) beam.visible = false; }
+  for (let k = domes.length - 1; k >= 0; k--) { const d = domes[k], t = (now - d.userData.t0) / 900; if (t >= 1) { scene.remove(d); domes.splice(k, 1); continue; } d.scale.setScalar(d.userData.r * (.3 + .9 * t)); d.material.opacity = .5 * (1 - t); }
+  for (let m = 0; m < NM; m++) {
+    const t = (now - moteT0[m]) / 2600; if (t < 0 || t > 1.05) { if (motePos[m * 3] !== 9999 && t > 1.05) motePos[m * 3] = motePos[m * 3 + 1] = motePos[m * 3 + 2] = 9999; continue; }
+    const e = t * t * (3 - 2 * t), lift = 1 + .28 * Math.sin(Math.PI * Math.min(1, t));
+    motePos[m * 3] = lerp(moteFrom[m * 3] * lift, ship.position.x, e); motePos[m * 3 + 1] = lerp(moteFrom[m * 3 + 1] * lift, ship.position.y, e); motePos[m * 3 + 2] = lerp(moteFrom[m * 3 + 2] * lift, ship.position.z, e);
+  }
+  moteGeo.attributes.position.needsUpdate = true;
+  for (let k = rings.length - 1; k >= 0; k--) {
+    const r = rings[k], t = (now - r.t0) / 1200;
+    if (!r.obj) { r.obj = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xe6dcff, transparent: true })); scene.add(r.obj); }
+    if (t >= 1) { scene.remove(r.obj); rings.splice(k, 1); continue; }
+    placeRing(r.obj, r.n, r.km, .15 + .85 * t); r.obj.material.opacity = 1 - t;
+  }
+  moveByKeys(dt); hover = pick(); groundSync(now); fineFrame();
+  if (intro && !groundOpen) {                                           // 처음: 지구 → 대륙 → 나라 → 마을로 내려간다
+    const lim = holdMax(), goal = lim > .45 ? Math.max(1.3, lim / (.12 * KM / R)) : 1.25;      // 왜곡의 한계가 화면에 맞게 보이는 높이까지
+    cam.mag = Math.min(orbitD() / goal, cam.mag * Math.exp(Math.max(dt, .016) * 1.3)); const alt = orbitD() / cam.mag; applyZoom();
+    if (alt <= goal * 1.001) { intro = false; if (goal <= 1.25) openGround(hover || densest()); }
+  }
+  motes.material.size = Math.min(2.6, (cam.dist - R) * .03);
+  if (!groundOpen) {
+    const pn = pending[0], holding = drag && !drag.moved && drag.n && !ended && !pn;
+    SFX.update(pn ? 2 : holding ? 1 : 0, pn ? clamp((now - pn.t0) / GAME.suckMs) : holding ? Math.pow(clamp(heldKm(now) / Math.max(holdMax(), 1e-9)), .3) : 0);
+    if (pn || holding) {
+      const km = pn ? pn.km : heldKm(now), a = Math.max(km / KM, minA()), s = pn ? clamp((now - pn.t0) / GAME.suckMs) : 0;
+      const vis = Math.atan(R * Math.sin(Math.min(a, 1.4)) / Math.max(20, cam.dist - R * Math.cos(Math.min(a, 1.4)))) / (FOV0 * RAD / 2) * .5;
+      drawFrame(pn ? 1.45 + .35 * s : .05 + 1.4 * Math.pow(clamp(heldKm(now) / Math.max(holdMax(), 1e-9)), .6), .5, .5, Math.max(.03, vis * 1.25), km >= GAME.coreKm ? 1 : 0);
+      if (holding) { suckFrame({ n: drag.n, km }, frac((now - drag.t0) / 900)); suckLines.material.opacity = .25 + .5 * clamp((now - drag.t0) / 2500); UNI.ws.value = .12 * clamp((now - drag.t0) / 2500); }   // 모으는 동안에도 둘레에서 한 점으로 줄이 끌려 든다
+    } else { drawFrame(0); suckLines.visible = false; UNI.ws.value = 0; }
+  }
+  requestAnimationFrame(frame);
+}
+document.getElementById("build").textContent = BUILD;
+setup(); populate0(); populate(0); resize(); placeCamera(); paint(); hud();
+requestAnimationFrame(frame);
+{ const n = densest(), w = toWorld(n[0], n[1], n[2], 1); cam.az = Math.atan2(w[0], w[2]); cam.pol = Math.acos(w[1]); placeCamera(); lastSpot = n; }
+window.CE = { civ: civOf, civState: () => CV, civSummary: () => (CV ? CIV.summary(CV) : null), ledger, gauge: () => gauge, VEL, vel: () => VEL, fineFrame, FINE, groundVisible: () => gOp > 0, altM, groundSync, cam, keys, moveByKeys, orbitMul, orbitStep, ORB, hold: (w, v) => { if (w === "in") zoomIn = v; else zoomOut = v; }, held: w => (w === "in" ? zoomIn : zoomOut), u: () => u, energy: () => energy, total: () => total, costOf, holdMax, setSpeed, groundWarp, closeGround, openGround, isGround: () => groundOpen, GAME, cultures, warp, paint, hud, advance(days, step = 1) { for (let t = 0; t < days; t += step) advanceDays(step); paint(); hud(); },
+  setLevel(n) { warpsDone = n; }, give(e) { energy += e; }, at(lat, lon, km = 300) { const kind = { km }; const a = lat * RAD, b = lon * RAD; const ok = warp(Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a), kind); paint(); hud(); return ok; },
+  state: () => ({ days: u - U_START, total, gone, energy, recovered, waveShare, events: events.length, landCells: landCells.length, coreBroken, ended, warpsDone, levelKm: levelKm(), lastGain, charge, treeCount, resonantShots }) };
+cam.mag = 1; applyZoom();                                       // 시작: 멀리서 지구를 보고, 마을까지 차례로 내려간다
+</script>
+</body>
+</html>
